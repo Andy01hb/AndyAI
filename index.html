@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AndyAI — Powered by DeepSeek</title>
+  <meta name="description" content="A sleek AI chat app powered by DeepSeek-V3.1-Terminus via NVIDIA API." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- PDF.js for client-side text extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep:    #08090f;
+      --bg-panel:   #0e1017;
+      --bg-card:    #13151f;
+      --bg-input:   #1a1d2a;
+      --border:     rgba(255,255,255,0.07);
+      --border-hi:  rgba(99,102,241,0.45);
+      --accent:     #6366f1;
+      --accent-2:   #818cf8;
+      --accent-glow:rgba(99,102,241,0.28);
+      --user-bg:    linear-gradient(135deg,#6366f1,#818cf8);
+      --ai-bg:      #1a1d2a;
+      --text-pri:   #f1f5f9;
+      --text-sec:   #94a3b8;
+      --text-muted: #475569;
+      --reason-bg:  #0f1420;
+      --reason-border: rgba(139,92,246,0.3);
+      --reason-text:#a78bfa;
+      --success:    #22d3ee;
+      --radius-sm:  8px;
+      --radius-md:  14px;
+      --radius-lg:  20px;
+      --radius-xl:  24px;
+      --shadow-glow: 0 0 40px rgba(99,102,241,0.15);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-deep);
+      color: var(--text-pri);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── BACKGROUND ORBS ── */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(99,102,241,0.18) 0%, transparent 70%);
+      top: -200px; left: -200px;
+    }
+    body::after {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(139,92,246,0.12) 0%, transparent 70%);
+      bottom: -150px; right: -150px;
+    }
+
+    /* ── LAYOUT ── */
+    #app {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      background: rgba(8,9,15,0.7);
+      flex-shrink: 0;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--user-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .logo-text {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff 40%, var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .model-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.72rem;
+      color: var(--text-sec);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.4; }
+    }
+
+    header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-clear {
+      padding: 7px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-sec);
+      font-size: 0.78rem;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-clear:hover {
+      background: var(--bg-card);
+      color: var(--text-pri);
+      border-color: var(--border-hi);
+    }
+
+    /* ── MESSAGES ── */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 32px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      scroll-behavior: smooth;
+    }
+
+    #messages::-webkit-scrollbar { width: 4px; }
+    #messages::-webkit-scrollbar-track { background: transparent; }
+    #messages::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 4px; }
+
+    /* ── WELCOME ── */
+    #welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      gap: 16px;
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .welcome-orb {
+      width: 80px;
+      height: 80px;
+      border-radius: 22px;
+      background: var(--user-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+      box-shadow: 0 0 50px var(--accent-glow);
+      animation: floatOrb 3s ease-in-out infinite;
+    }
+
+    @keyframes floatOrb {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-8px); }
+    }
+
+    #welcome h2 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #fff 30%, var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    #welcome p {
+      color: var(--text-sec);
+      font-size: 0.95rem;
+      max-width: 420px;
+      line-height: 1.6;
+    }
+
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .suggestion-chip {
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-sec);
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: 'Inter', sans-serif;
+    }
+    .suggestion-chip:hover {
+      background: var(--bg-input);
+      border-color: var(--border-hi);
+      color: var(--text-pri);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px var(--accent-glow);
+    }
+
+    /* ── MESSAGE BUBBLE ── */
+    .message {
+      display: flex;
+      gap: 14px;
+      animation: fadeSlideIn 0.3s ease forwards;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .message.user .avatar {
+      background: var(--user-bg);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    .message.ai .avatar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+
+    .bubble-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 78%;
+    }
+
+    .message.user .bubble-wrap { align-items: flex-end; }
+
+    .bubble {
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      line-height: 1.65;
+      font-size: 0.92rem;
+    }
+
+    .message.user .bubble {
+      background: var(--user-bg);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+      box-shadow: 0 4px 24px var(--accent-glow);
+    }
+
+    .message.ai .bubble {
+      background: var(--ai-bg);
+      color: var(--text-pri);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    /* ── REASONING BLOCK ── */
+    .reasoning-block {
+      background: var(--reason-bg);
+      border: 1px solid var(--reason-border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      font-size: 0.82rem;
+    }
+
+    .reasoning-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: rgba(139,92,246,0.08);
+      border-bottom: 1px solid var(--reason-border);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.2s;
+    }
+
+    .reasoning-header:hover { background: rgba(139,92,246,0.15); }
+
+    .reasoning-header span {
+      font-size: 0.75rem;
+      color: var(--reason-text);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .reasoning-header .chevron {
+      margin-left: auto;
+      color: var(--reason-text);
+      transition: transform 0.25s;
+    }
+    .reasoning-block.collapsed .chevron { transform: rotate(-90deg); }
+    .reasoning-block.collapsed .reasoning-body { display: none; }
+
+    .reasoning-body {
+      padding: 12px 14px;
+      color: var(--reason-text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .reasoning-body::-webkit-scrollbar { width: 3px; }
+    .reasoning-body::-webkit-scrollbar-thumb { background: var(--reason-border); border-radius: 3px; }
+
+    .timestamp {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      padding: 0 4px;
+    }
+
+    /* ── THINKING INDICATOR ── */
+    .thinking-bubble {
+      background: var(--ai-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      border-bottom-left-radius: 4px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-sec);
+      font-size: 0.88rem;
+    }
+
+    .thinking-dots span {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      animation: bounce 1.2s infinite;
+    }
+    .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%,60%,100% { transform: translateY(0); opacity:0.5; }
+      30%          { transform: translateY(-5px); opacity:1; }
+    }
+
+    /* ── CODE BLOCKS ── */
+    .bubble pre {
+      background: #0a0b10;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      margin: 8px 0;
+    }
+
+    .bubble code { font-family: 'JetBrains Mono', monospace; font-size: 0.85em; }
+
+    .bubble p { margin: 4px 0; }
+    .bubble ul, .bubble ol { padding-left: 20px; margin: 6px 0; }
+    .bubble li { margin: 3px 0; }
+    .bubble h1,.bubble h2,.bubble h3 { margin: 10px 0 4px; font-weight: 600; }
+    .bubble strong { color: #d1d5db; }
+
+    /* ── INPUT AREA ── */
+    #input-area {
+      padding: 20px 28px 24px;
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      background: rgba(8,9,15,0.8);
+      flex-shrink: 0;
+    }
+
+    .input-wrapper {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .input-wrapper:focus-within {
+      border-color: var(--border-hi);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.12), var(--shadow-glow);
+    }
+
+    #user-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-pri);
+      font-size: 0.93rem;
+      font-family: 'Inter', sans-serif;
+      resize: none;
+      line-height: 1.55;
+      min-height: 24px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    #user-input::placeholder { color: var(--text-muted); }
+    #user-input::-webkit-scrollbar { width: 3px; }
+    #user-input::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 3px; }
+
+    #send-btn {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      border: none;
+      background: var(--user-bg);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 12px var(--accent-glow);
+    }
+    #send-btn:hover { transform: scale(1.08); box-shadow: 0 4px 20px var(--accent-glow); }
+    #send-btn:active { transform: scale(0.96); }
+    #send-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    #send-btn svg { width: 18px; height: 18px; }
+
+    .input-hint {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      padding: 0 4px;
+    }
+
+    .input-hint span {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+    }
+
+    .input-hint kbd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      color: var(--text-sec);
+    }
+
+    /* ── PDF & IMG ATTACH ── */
+    #attach-btn, #img-attach-btn {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-sec);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+      margin-bottom: 2px;
+    }
+    #attach-btn:hover, #img-attach-btn:hover {
+      background: var(--bg-card);
+      border-color: var(--border-hi);
+      color: var(--accent-2);
+      transform: scale(1.06);
+    }
+    #attach-btn.has-file, #img-attach-btn.has-file {
+      background: rgba(99,102,241,0.12);
+      border-color: var(--border-hi);
+      color: var(--accent-2);
+    }
+    #attach-btn svg, #img-attach-btn svg { width: 16px; height: 16px; }
+
+    /* Pill shown above input wrapper */
+    #pdf-pill, #img-pill {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      background: rgba(99,102,241,0.1);
+      border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 10px;
+      margin-bottom: 10px;
+      animation: fadeSlideIn 0.25s ease forwards;
+    }
+    #pdf-pill.visible, #img-pill.visible { display: flex; }
+
+    .pdf-pill-icon {
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .pdf-pill-info {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pdf-pill-name {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--accent-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pdf-pill-meta {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .pdf-pill-loading {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--text-sec);
+    }
+
+    .pdf-spinner {
+      width: 12px; height: 12px;
+      border: 2px solid rgba(99,102,241,0.3);
+      border-top-color: var(--accent-2);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #pdf-remove, #img-remove {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color 0.2s;
+      flex-shrink: 0;
+    }
+    #pdf-remove:hover, #img-remove:hover { color: #f87171; }
+
+    /* ── ERROR TOAST ── */
+    #error-toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1c0a0a;
+      border: 1px solid #f87171;
+      color: #fca5a5;
+      padding: 12px 22px;
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      opacity: 0;
+      transition: all 0.3s ease;
+      pointer-events: none;
+      z-index: 100;
+      max-width: 90vw;
+    }
+    #error-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── SCROLLBAR ── */
+    * { scrollbar-width: thin; scrollbar-color: var(--text-muted) transparent; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 600px) {
+      header { padding: 14px 16px; }
+      #messages { padding: 20px 14px; gap: 18px; }
+      #input-area { padding: 14px 14px 18px; }
+      .bubble-wrap { max-width: 90%; }
+      .model-badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">✦</div>
+      <span class="logo-text">AndyAI</span>
+    </div>
+    <div class="model-badge">
+      <div class="status-dot"></div>
+      DeepSeek-V3.1-Terminus
+    </div>
+    <button class="btn-clear" id="clear-btn" onclick="clearChat()">Clear chat</button>
+  </header>
+
+  <!-- MESSAGES -->
+  <div id="messages">
+    <div id="welcome">
+      <div class="welcome-orb">✦</div>
+      <h2>What can I help with?</h2>
+      <p>Powered by DeepSeek-V3.1-Terminus — a 685B MoE model with advanced reasoning, code, and multilingual capabilities.</p>
+      <div class="suggestions">
+        <button class="suggestion-chip" onclick="sendSuggestion(this)">Explain quantum computing</button>
+        <button class="suggestion-chip" onclick="sendSuggestion(this)">/image a futuristic city</button>
+        <button class="suggestion-chip" onclick="sendSuggestion(this)">Write a Python script for web scraping</button>
+        <button class="suggestion-chip" onclick="sendSuggestion(this)">/image a cute robot</button>
+        <button class="suggestion-chip" onclick="sendSuggestion(this)">Help me debug my code</button>
+        <button class="suggestion-chip" onclick="sendSuggestion(this)">Summarize the latest AI trends</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT -->
+  <div id="input-area">
+
+    <!-- PDF attachment pill -->
+    <div id="pdf-pill">
+      <span class="pdf-pill-icon">📄</span>
+      <div class="pdf-pill-info">
+        <span class="pdf-pill-name" id="pdf-pill-name">document.pdf</span>
+        <span class="pdf-pill-meta" id="pdf-pill-meta">Extracting text…</span>
+      </div>
+      <div class="pdf-pill-loading" id="pdf-pill-spinner">
+        <div class="pdf-spinner"></div>
+      </div>
+      <button id="pdf-remove" onclick="removePdf()" title="Remove PDF">✕</button>
+    </div>
+
+    <!-- Image attachment pill -->
+    <div id="img-pill">
+      <span class="pdf-pill-icon">📸</span>
+      <div class="pdf-pill-info">
+        <span class="pdf-pill-name" id="img-pill-name">image.jpg</span>
+      </div>
+      <button id="img-remove" onclick="removeImg()" title="Remove Image">✕</button>
+    </div>
+
+    <div class="input-wrapper">
+      <!-- Hidden file inputs -->
+      <input type="file" id="pdf-input" accept=".pdf,application/pdf" style="display:none" onchange="handlePdfUpload(event)" />
+      <input type="file" id="img-input" accept="image/*" style="display:none" onchange="handleImgUpload(event)" />
+
+      <!-- Attach buttons -->
+      <button id="img-attach-btn" onclick="document.getElementById('img-input').click()" title="Attach Image">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="12" cy="12" rx="10" ry="10"></ellipse>
+          <path d="M8.5 15.5L12 11l3.5 4.5"></path>
+          <path d="M12 7l-2 3h4l-2-3z"></path>
+        </svg>
+      </button>
+
+      <button id="attach-btn" onclick="document.getElementById('pdf-input').click()" title="Attach PDF">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
+        </svg>
+      </button>
+
+      <textarea id="user-input" placeholder="Message AndyAI..." rows="1" autofocus></textarea>
+      <button id="send-btn" onclick="sendMessage()" title="Send">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </div>
+
+    <div class="input-hint">
+      <span>Model may make mistakes. Verify important info.</span>
+      <span><kbd>Shift+Enter</kbd> for new line &nbsp;·&nbsp; <kbd>Enter</kbd> to send</span>
+    </div>
+  </div>
+</div>
+
+<!-- ERROR TOAST -->
+<div id="error-toast"></div>
+
+<script>
+  // ── PDF.js worker setup ──
+  if (typeof pdfjsLib !== 'undefined') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  // ── CONFIG ──
+  // Uses relative paths for API endpoints so it works both locally and on any host.
+  const PROXY_URL = "/api/chat";
+  const IMAGE_PROXY_URL = "/api/image";
+  const VISION_PROXY_URL = "/api/vision";
+  const MODEL     = "deepseek-ai/deepseek-v3.1-terminus";
+  const IMAGE_MODEL = "stabilityai/stable-diffusion-3-medium";
+  const VISION_MODEL = "meta/llama-3.2-11b-vision-instruct";
+
+  // ── STATE ──
+  let history      = [];   // [{role, content}]
+  let streaming    = false;
+  
+  let pdfText      = '';   // extracted PDF text
+  let pdfFileName  = '';   // for display
+  let pdfPageCount = 0;
+
+  let imgBase64    = null; // Base64 of user uploaded image
+  let imgFileName  = '';
+
+  // ── DOM ──
+  const messagesEl = document.getElementById('messages');
+  const inputEl    = document.getElementById('user-input');
+  const sendBtn    = document.getElementById('send-btn');
+  const welcomeEl  = document.getElementById('welcome');
+  const errorToast = document.getElementById('error-toast');
+
+  // ── AUTO-RESIZE TEXTAREA ──
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 180) + 'px';
+  });
+
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  // ── SEND SUGGESTION ──
+  function sendSuggestion(el) {
+    inputEl.value = el.textContent;
+    sendMessage();
+  }
+
+  // ── CLEAR ──
+  function clearChat() {
+    history = [];
+    messagesEl.innerHTML = '';
+    messagesEl.appendChild(welcomeEl);
+    welcomeEl.style.display = '';
+    removePdf();
+    removeImg();
+  }
+
+  // ── IMG: HANDLE UPLOAD ──
+  function handleImgUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    imgFileName = file.name;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      imgBase64 = e.target.result; // data:image/jpeg;base64,...
+
+      const pill = document.getElementById('img-pill');
+      const pillName = document.getElementById('img-pill-name');
+      const attachBtn = document.getElementById('img-attach-btn');
+
+      pillName.textContent = imgFileName;
+      pill.classList.add('visible');
+      attachBtn.classList.add('has-file');
+
+      // Clear PDF if an image is uploaded to prevent dual weirdness
+      removePdf();
+    };
+    reader.onerror = function() {
+      showError('Failed to read image file');
+      removeImg();
+    };
+    reader.readAsDataURL(file);
+    event.target.value = '';
+  }
+
+  // ── IMG: REMOVE ──
+  function removeImg() {
+    imgBase64 = null;
+    imgFileName = '';
+    const pill = document.getElementById('img-pill');
+    const attachBtn = document.getElementById('img-attach-btn');
+    if (pill) pill.classList.remove('visible');
+    if (attachBtn) attachBtn.classList.remove('has-file');
+  }
+
+  // ── PDF: HANDLE UPLOAD ──
+  async function handlePdfUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    // Clear image if PDF uploaded
+    removeImg();
+
+    // Reset state
+    pdfText = '';
+    pdfFileName = file.name;
+    pdfPageCount = 0;
+
+    // Show pill in loading state
+    const pill        = document.getElementById('pdf-pill');
+    const pillName    = document.getElementById('pdf-pill-name');
+    const pillMeta    = document.getElementById('pdf-pill-meta');
+    const pillSpinner = document.getElementById('pdf-pill-spinner');
+    const attachBtn   = document.getElementById('attach-btn');
+
+    pillName.textContent = file.name;
+    pillMeta.textContent = 'Extracting text…';
+    pillSpinner.style.display = 'flex';
+    pill.classList.add('visible');
+    attachBtn.classList.add('has-file');
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const typedarray = new Uint8Array(arrayBuffer);
+      const pdf = await pdfjsLib.getDocument({ data: typedarray }).promise;
+      pdfPageCount = pdf.numPages;
+
+      const pageTexts = [];
+      for (let i = 1; i <= pdfPageCount; i++) {
+        const page    = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        pageTexts.push(content.items.map(item => item.str).join(' '));
+      }
+      pdfText = pageTexts.join('\n\n').trim();
+
+      if (!pdfText) {
+        throw new Error('No se pudo extraer texto. Es posible que el PDF sea un documento escaneado (solo imágenes).');
+      }
+
+      // Truncate to ~60 000 chars to stay within token limits
+      if (pdfText.length > 60000) {
+        pdfText = pdfText.slice(0, 60000) + '\n\n[... PDF truncated to fit context window ...]';
+      }
+
+      const wordCount = pdfText.split(/\s+/).filter(Boolean).length;
+      pillMeta.textContent = `${pdfPageCount} page${pdfPageCount !== 1 ? 's' : ''} · ~${wordCount.toLocaleString()} words`;
+      pillSpinner.style.display = 'none';
+    } catch (err) {
+      showError(err.message);
+      removePdf();
+    }
+
+    // Reset input so same file can be re-attached
+    event.target.value = '';
+  }
+
+  // ── PDF: REMOVE ──
+  function removePdf() {
+    pdfText = '';
+    pdfFileName = '';
+    pdfPageCount = 0;
+    const pill      = document.getElementById('pdf-pill');
+    const attachBtn = document.getElementById('attach-btn');
+    if (pill)      pill.classList.remove('visible');
+    if (attachBtn) attachBtn.classList.remove('has-file');
+  }
+
+  // ── SHOW ERROR ──
+  function showError(msg) {
+    errorToast.textContent = msg;
+    errorToast.classList.add('show');
+    setTimeout(() => errorToast.classList.remove('show'), 4000);
+  }
+
+  // ── FORMAT TIME ──
+  function fmtTime() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // ── SIMPLE MARKDOWN ──
+  function renderMarkdown(text) {
+    return text
+      // code blocks
+      .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+      // inline code
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      // bold
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      // italic
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      // headers
+      .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+      // bullets
+      .replace(/^[\*\-] (.+)$/gm, '<li>$1</li>')
+      // numbered list
+      .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
+      // line breaks
+      .replace(/\n\n/g, '</p><p>')
+      .replace(/\n/g, '<br/>');
+  }
+
+  // ── APPEND USER BUBBLE ──
+  function appendUserBubble(text, attachedFileName) {
+    welcomeEl.style.display = 'none';
+    const div = document.createElement('div');
+    div.className = 'message user';
+    const pdfBadge = attachedFileName
+      ? `<div style="display:flex;align-items:center;gap:5px;padding:5px 10px;background:rgba(255,255,255,0.08);border-radius:6px;font-size:0.75rem;color:#c4b5fd;margin-bottom:6px;">
+           <span>📄</span><span style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(attachedFileName)}</span>
+         </div>`
+      : '';
+    div.innerHTML = `
+      <div class="avatar">🧑</div>
+      <div class="bubble-wrap">
+        <div class="bubble">${pdfBadge}${escapeHTML(text).replace(/\n/g,'<br/>')}</div>
+        <span class="timestamp">${fmtTime()}</span>
+      </div>`;
+    messagesEl.appendChild(div);
+    scrollToBottom();
+  }
+
+  // ── APPEND AI BUBBLE (streaming) ──
+  function createAIBubble() {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'message ai';
+
+    // Reasoning block (hidden until we get reasoning content)
+    const reasonBlock = document.createElement('div');
+    reasonBlock.className = 'reasoning-block collapsed';
+    reasonBlock.style.display = 'none';
+    reasonBlock.innerHTML = `
+      <div class="reasoning-header" onclick="toggleReasoning(this.parentElement)">
+        <span>🧠 Thinking</span>
+        <span class="chevron">▾</span>
+      </div>
+      <div class="reasoning-body"></div>`;
+
+    const thinkingBubble = document.createElement('div');
+    thinkingBubble.className = 'thinking-bubble';
+    thinkingBubble.innerHTML = `
+      Thinking
+      <div class="thinking-dots">
+        <span></span><span></span><span></span>
+      </div>`;
+
+    const bubbleWrap = document.createElement('div');
+    bubbleWrap.className = 'bubble-wrap';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    const timestamp = document.createElement('span');
+    timestamp.className = 'timestamp';
+    timestamp.textContent = fmtTime();
+
+    bubbleWrap.appendChild(reasonBlock);
+    bubbleWrap.appendChild(thinkingBubble);
+    bubbleWrap.appendChild(bubble);
+    bubbleWrap.appendChild(timestamp);
+
+    wrapper.innerHTML = `<div class="avatar">✦</div>`;
+    wrapper.appendChild(bubbleWrap);
+    messagesEl.appendChild(wrapper);
+    scrollToBottom();
+
+    return {
+      wrapper,
+      reasonBlock,
+      thinkingBubble,
+      bubble,
+      reasonBody: reasonBlock.querySelector('.reasoning-body'),
+    };
+  }
+
+  // ── TOGGLE REASONING ──
+  function toggleReasoning(block) {
+    block.classList.toggle('collapsed');
+  }
+
+  // ── SCROLL ──
+  function scrollToBottom() {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  // ── ESCAPE HTML ──
+  function escapeHTML(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── MAIN SEND ──
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text || streaming) return;
+
+    streaming = true;
+    sendBtn.disabled = true;
+
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+
+    const attachedFileName = pdfFileName || imgFileName || '';
+    appendUserBubble(text, attachedFileName);
+
+    // IMAGE GENERATION INTERCEPTOR (Explicit command)
+    if (text.toLowerCase().startsWith('/image ')) {
+      const prompt = text.substring(7).trim();
+      const { wrapper, bubble, thinkingBubble } = createAIBubble();
+      await doImageGeneration(prompt, bubble, thinkingBubble);
+      streaming = false;
+      sendBtn.disabled = false;
+      inputEl.focus();
+      return;
+    }
+
+    async function doImageGeneration(prompt, bubble, thinkingBubble) {
+      thinkingBubble.style.display = 'flex';
+      thinkingBubble.innerHTML = `Generating image<div class="thinking-dots"><span></span><span></span><span></span></div>`;
+      
+      try {
+        const response = await fetch(IMAGE_PROXY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: prompt, mode: "text-to-image" }),
+        });
+        
+        if (!response.ok) {
+          const err = await response.text();
+          throw new Error(`API Error ${response.status}: ${err}`);
+        }
+        
+        const data = await response.json();
+        thinkingBubble.style.display = 'none';
+        
+        if (data.image) {
+          const b64 = data.image;
+          bubble.innerHTML = `<img src="data:image/jpeg;base64,${b64}" alt="${escapeHTML(prompt)}" style="max-width:100%; border-radius:8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); margin-top:5px;" />
+                              <div style="font-size:0.75rem; color:var(--text-sec); margin-top:8px;">Prompt: ${escapeHTML(prompt)}</div>`;
+          history.push({ role: 'assistant', content: `[Generated Image: ${prompt}]` });
+        } else {
+          bubble.textContent = '[Image could not be generated]';
+          console.error("Image generation data mismatch:", data);
+        }
+      } catch (err) {
+        thinkingBubble.style.display = 'none';
+        bubble.innerHTML = `<span style="color:#f87171">⚠ ${escapeHTML(err.message)}</span>`;
+        showError(err.message);
+        console.error(err);
+      } finally {
+        scrollToBottom();
+      }
+    }
+
+    // Build message content
+    let userMessageObject = null;
+    let isVisionMode = false;
+
+    // A. We have a Vision Image:
+    if (imgBase64) {
+      isVisionMode = true;
+      userMessageObject = {
+        role: "user",
+        content: [
+          { type: "text", text: text || "Descibe this image" },
+          { type: "image_url", image_url: { url: imgBase64 } }
+        ]
+      };
+      
+      // Store just the string in history so context doesn't bloat / break non-vision models in future turns
+      history.push({ role: 'user', content: `[Uploaded Image: "${imgFileName}"]\n${text}` });
+      removeImg();
+    }
+    // B. We have a PDF:
+    else if (pdfText) {
+      const compiledPdfText = `[ATTACHED PDF: "${pdfFileName}"]\n\nContent extracted from the PDF:\n---\n${pdfText}\n---\n\nUser question: ${text}`;
+      userMessageObject = { role: "user", content: compiledPdfText };
+      history.push(userMessageObject);
+      removePdf();
+    }
+    // C. Regular text:
+    else {
+      userMessageObject = { role: 'user', content: text };
+      history.push(userMessageObject);
+    }
+
+    const { reasonBlock, thinkingBubble, bubble, reasonBody } = createAIBubble();
+
+    let reasoningText = '';
+    let contentText   = '';
+    let firstContent  = true;
+    let isAutoImage   = false;
+
+    // AI Intent config for automatic image generation
+    const systemPrompt = {
+      role: 'system',
+      content: "You are AndyAI. If the user asks you to generate, create, make, or draw an image, photo, or picture in ANY language, you MUST respond with EXACTLY and ONLY this format: '/image <detailed_english_prompt_for_diffusion>'. DO NOT output any other text or markdown whatsoever. If it's a normal chat question, reply normally."
+    };
+    const apiMessages = [systemPrompt].concat(history.slice(0, -1));
+    apiMessages.push(userMessageObject); // Add the actual real-time formatted object for this exact turn 
+
+    // Prepare fetch options
+    let fetchUrl = PROXY_URL;
+    let fetchBody = {
+      model: MODEL,
+      messages: apiMessages,
+      temperature: 0.2,
+      top_p: 0.7,
+      max_tokens: 8192,
+      extra_body: { chat_template_kwargs: { thinking: true } },
+      stream: true,
+    };
+
+    if (isVisionMode) {
+      fetchUrl = VISION_PROXY_URL;
+      fetchBody.model = VISION_MODEL;
+      // Remove thinking extra_body for Llama standard vision, since it's deepseek-specific usually
+      delete fetchBody.extra_body;
+    }
+
+    try {
+      const response = await fetch(fetchUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fetchBody),
+      });
+
+      if (!response.ok) {
+        const err = await response.text();
+        throw new Error(`API Error ${response.status}: ${err}`);
+      }
+
+      const reader  = response.body.getReader();
+      const decoder = new TextDecoder();
+      let   buffer  = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep incomplete line
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed === 'data: [DONE]') continue;
+          if (!trimmed.startsWith('data: ')) continue;
+
+          let chunk;
+          try { chunk = JSON.parse(trimmed.slice(6)); } catch { continue; }
+
+          if (!chunk.choices?.length) continue;
+          const delta = chunk.choices[0].delta;
+
+          // Reasoning content
+          const reasoning = delta.reasoning_content ?? null;
+          if (reasoning) {
+            reasoningText += reasoning;
+            if (reasonBlock.style.display === 'none') {
+              reasonBlock.style.display = '';
+            }
+            // Auto-expand while streaming
+            reasonBlock.classList.remove('collapsed');
+            reasonBody.textContent = reasoningText;
+            reasonBody.scrollTop   = reasonBody.scrollHeight;
+          }
+
+          // Main content
+          if (delta.content) {
+            contentText += delta.content;
+            if (firstContent) {
+              thinkingBubble.style.display = 'none';
+              reasonBlock.classList.add('collapsed');
+              firstContent = false;
+            }
+
+            // Hide the partial text if it's building up the /image command
+            if (contentText.length < 8 && '/image '.startsWith(contentText)) {
+               continue;
+            }
+
+            if (contentText.startsWith('/image ') || contentText.startsWith('/image')) {
+                bubble.innerHTML = `<span style="color:var(--accent-2)">✨ Painting...</span>`;
+                isAutoImage = true;
+                scrollToBottom();
+            } else {
+                bubble.innerHTML = '<p>' + renderMarkdown(contentText) + '</p>';
+                scrollToBottom();
+            }
+          }
+        }
+      }
+
+      thinkingBubble.style.display = 'none';
+
+      if (isAutoImage) {
+         // It completed the stream with a translated prompt!
+         const generatedPrompt = contentText.replace(/^\/image\s*/i, '').trim();
+         bubble.innerHTML = ''; // clear painting state
+         await doImageGeneration(generatedPrompt, bubble, thinkingBubble);
+      } else {
+         if (contentText) {
+           bubble.innerHTML = '<p>' + renderMarkdown(contentText) + '</p>';
+         } else {
+           bubble.textContent = '[No response received]';
+         }
+         history.push({ role: 'assistant', content: contentText });
+      }
+
+    } catch (err) {
+      thinkingBubble.style.display = 'none';
+      bubble.innerHTML = `<span style="color:#f87171">⚠ ${escapeHTML(err.message)}</span>`;
+      showError(err.message);
+      console.error(err);
+    } finally {
+      streaming = false;
+      sendBtn.disabled = false;
+      inputEl.focus();
+      scrollToBottom();
+    }
+  }
+</script>
+</body>
+</html>

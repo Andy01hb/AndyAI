@@ -1,0 +1,13 @@
+{
+  "name": "andyai",
+  "version": "1.0.0",
+  "description": "AndyAI Chat App powered by DeepSeek-V3.1-Terminus",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^4.18.2"
+  }
+}
