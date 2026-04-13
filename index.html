@@ -754,10 +754,10 @@
   }
 
   // ── CONFIG ──
-  // Uses relative paths for API endpoints so it works both locally and on any host.
-  const PROXY_URL = "/api/chat";
-  const IMAGE_PROXY_URL = "/api/image";
-  const VISION_PROXY_URL = "/api/vision";
+  // Calls local proxy server so you can test simply by double-clicking index.html (file:// protocol)
+  const PROXY_URL = "http://localhost:3000/api/chat";
+  const IMAGE_PROXY_URL = "http://localhost:3000/api/image";
+  const VISION_PROXY_URL = "http://localhost:3000/api/vision";
   const MODEL     = "deepseek-ai/deepseek-v3.1-terminus";
   const IMAGE_MODEL = "stabilityai/stable-diffusion-3-medium";
   const VISION_MODEL = "meta/llama-3.2-11b-vision-instruct";
